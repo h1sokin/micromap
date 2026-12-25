@@ -1,9 +1,10 @@
 import './style.css';
+import {effectiveEdgeMode,visibleEdges} from './visibility.js';
 import {Map2D,Map3D,statusColor,statusLabel} from './graph.js';
 const $=id=>document.getElementById(id);
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n};
 const app={user:null,projects:[],project:null,graph:null,selected:null,analysis:null,mode:'2d',map:null,dirty:false,authMode:'login',importKind:'compose',reimport:false,refreshing:false};
-const defaultPrefs=()=>({model:'auto',labels:true,grid:true,layer:'status',types:{}});
+const defaultPrefs=()=>({model:'auto',labels:true,grid:true,layer:'status',edges:'auto',types:{}});
 app.prefs=defaultPrefs();
 const types={auto:'Авто',server:'Сервер',pc:'Рабочая станция',database:'Хранилище / БД',network:'Сетевое устройство',cache:'Кэш / память',queue:'Очередь',simple:'Блок'};
 const layers={cpu:{field:'cpu_percent',name:'CPU'},memory:{field:'memory_percent',name:'RAM'},disk:{field:'disk_percent',name:'Диск'}};
@@ -11,7 +12,7 @@ function prefsKey(){return 'micromap:view:'+app.user?.username+':'+app.project?.
 function loadPrefs(){try{const p=JSON.parse(localStorage.getItem(prefsKey())||'null');app.prefs={...defaultPrefs(),...p,types:p?.types||{}}}catch{app.prefs=defaultPrefs()}syncPrefs()}
 function savePrefs(){try{localStorage.setItem(prefsKey(),JSON.stringify(app.prefs))}catch{}syncPrefs();app.map?.setGraph(app.graph,app.selected,app.analysis);renderInspector()}
 function syncPrefs(){
-  $('metric-layer').value=app.prefs.layer;$('model-style').value=app.prefs.model;$('show-labels').checked=app.prefs.labels;$('show-grid').checked=app.prefs.grid;
+  $('metric-layer').value=app.prefs.layer;$('model-style').value=app.prefs.model;$('edge-mode').value=app.prefs.edges;$('show-labels').checked=app.prefs.labels;$('show-grid').checked=app.prefs.grid;
   const legend=$('map-legend');legend.replaceChildren();
   const entries=app.prefs.layer==='status'?[['#239d69','работает'],['#99a8bd','нет данных'],['#d66161','проблема'],['#e3a53c','под риском']]:[['#239d69','низкая < 50%'],['#d59b3c','50–79%'],['#d66161','высокая ≥ 80%'],['#99a8bd','нет данных']];
   for(const [c,t] of entries){const label=el('span'),dot=el('i');dot.style.background=c;label.append(dot,document.createTextNode(t));legend.append(label)}
@@ -35,6 +36,18 @@ function visual(n,analysis){
   return {type:nodeType(n),color:root?'#d63b4d':impacted?'#e3a53c':layer==='status'?statusColor(state):heatColor(v),
     label:root?'выбранный отказ':impacted?'под риском':layer==='status'?statusLabel(state):v===null?layers[layer].name+' · нет данных':layers[layer].name+' '+v.toLocaleString('ru-RU',{maximumFractionDigits:1})+'%'};
 }
+function renderEdgeInfo(){
+  if(!app.graph)return;
+  const mode=effectiveEdgeMode(app.graph,app.prefs.edges);
+  const shown=visibleEdges(app.graph,app.selected,app.analysis,app.prefs.edges).length,total=app.graph.edges.length;
+  $('toggle-edges').textContent=mode==='all'?'Связи · Все':'Связи · Узел';
+  $('toggle-edges').classList.toggle('edge-active',mode==='selected');
+  $('toggle-edges').setAttribute('aria-pressed',String(mode==='selected'));
+  $('edge-info').hidden=mode==='all';
+  $('edge-info').textContent=mode==='selected'?'Показано связей: '+shown+' из '+total+(app.analysis?' · путь анализа отказа':app.selected?' · входящие и исходящие выбранного узла':' · нажмите на сервис, чтобы увидеть его связи'):'';
+}
+$('toggle-edges').onclick=()=>{if(!app.graph)return;app.prefs.edges=effectiveEdgeMode(app.graph,app.prefs.edges)==='all'?'selected':'all';savePrefs()};
+$('edge-mode').onchange=e=>{app.prefs.edges=e.target.value;savePrefs()};
 $('metric-layer').onchange=e=>{app.prefs.layer=e.target.value;savePrefs()};
 $('view-settings').onclick=()=>{syncPrefs();$('view-dialog').showModal()};
 $('model-style').onchange=e=>{app.prefs.model=e.target.value;savePrefs()};
@@ -85,7 +98,7 @@ function setDirty(value){app.dirty=value;$('save-map').disabled=!value;$('dirty-
 function renderAll(){if(!app.project)return;setDirty(app.dirty);renderMetrics();renderInspector();$('warnings').textContent=(app.graph.warnings||[]).join('\n');$('warnings').hidden=!(app.graph.warnings||[]).length}
 function renderMetrics(){const nodes=app.graph.nodes;const running=nodes.filter(n=>status(n.id)==='running').length,issues=nodes.filter(n=>['stopped','degraded','starting','missing'].includes(status(n.id))).length;$('metric-nodes').textContent=nodes.length;$('metric-edges').textContent=app.graph.edges.length;$('metric-running').textContent=app.project.collected?running:'—';$('metric-issues').textContent=app.project.collected?issues:'—';$('status-note').textContent=app.project.collected?`Источник статусов: Docker-сборщик. Последнее получение: ${date(app.project.collected)}${Date.now()/1000-app.project.collected>90?' · данные устарели':''}.`:'Источник связей: декларация Compose. Статусы пока неизвестны — подключите сборщик Docker.'}
 function appendField(parent,label,value){parent.append(el('h4',label),el('div',value))}
-function renderInspector(){const panel=$('inspector-content');panel.replaceChildren();const node=app.graph.nodes.find(n=>n.id===app.selected);if(!node){panel.append(el('h3','Карта проекта'),el('p','Выберите сервис на графе, чтобы увидеть его свойства и смоделировать отказ.','muted'),el('h4','Типы связей'),el('p','Стрелка указывает от сервиса к его зависимости. Пунктир — связь, добавленная вручную.'),el('h4','Версия'),el('p','Схема и изменения сохраняются только по кнопке «Сохранить».'));if(app.analysis)panel.append(impactBox());return}
+function renderInspector(){renderEdgeInfo();const panel=$('inspector-content');panel.replaceChildren();const node=app.graph.nodes.find(n=>n.id===app.selected);if(!node){panel.append(el('h3','Карта проекта'),el('p','Выберите сервис на графе, чтобы увидеть его свойства и смоделировать отказ.','muted'),el('h4','Типы связей'),el('p','Стрелка указывает от сервиса к его зависимости. Пунктир — связь, добавленная вручную.'),el('h4','Версия'),el('p','Схема и изменения сохраняются только по кнопке «Сохранить».'));if(app.analysis)panel.append(impactBox());return}
   const s=status(node.id);panel.append(el('h3',node.name),el('span',statusLabel(s),'status-pill status-'+s),metricPanel(node),modelPicker(node));if(app.mode==='3d')panel.append(depthControl(node));const state=app.project.statuses[node.id];if(state)panel.append(el('div',`${state.running} из ${state.replicas} контейнеров запущено`, 'muted'));
   appendField(panel,'Образ',node.image);appendField(panel,'Порты',node.ports.length?node.ports.join(', '):'Не опубликованы');appendField(panel,'Healthcheck',node.healthcheck?'Объявлен в Compose':'Не объявлен');
   const deps=app.graph.edges.filter(e=>e.source===node.id);panel.append(el('h4','Зависит от · '+deps.length));if(!deps.length)panel.append(el('p','Нет объявленных зависимостей.','muted'));
