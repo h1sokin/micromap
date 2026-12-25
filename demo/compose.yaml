@@ -1,0 +1,63 @@
+# Isolated demo. Only the gateway gets a local port. No real customer data.
+services:
+  gateway:
+    image: nginx:alpine
+    ports: ["127.0.0.1:8089:80"]
+    volumes: ["./nginx.conf:/etc/nginx/conf.d/default.conf:ro"]
+    depends_on: [catalog, orders]
+  catalog:
+    build: .
+    environment:
+      ROLE: catalog
+    depends_on:
+      cache:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=3)"]
+      interval: 8s
+      timeout: 4s
+      retries: 2
+  orders:
+    build: .
+    environment:
+      ROLE: orders
+      DB_PASSWORD: "${DEMO_DB_PASSWORD:-local-demo-only}"
+    depends_on:
+      database:
+        condition: service_healthy
+      queue:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=3)"]
+      interval: 8s
+      timeout: 4s
+      retries: 2
+  cache:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+  queue:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+  database:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: orders
+      POSTGRES_USER: orders
+      POSTGRES_PASSWORD: "${DEMO_DB_PASSWORD:-local-demo-only}"
+    volumes:
+      - demo_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U orders -d orders"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+volumes:
+  demo_db:
