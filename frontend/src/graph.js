@@ -49,8 +49,8 @@ export class Map2D {
 }
 
 export class Map3D {
-  constructor(stage,getStatus,onSelect,onError,visual,prefs){
-    this.stage=stage;this.status=getStatus;this.onSelect=onSelect;this.onError=onError;this.visual=visual;this.prefs=prefs;this.graph={nodes:[],edges:[]};this.selected=null;this.analysis=null;
+  constructor(stage,getStatus,onSelect,onError,visual,prefs,onMove){
+    this.stage=stage;this.status=getStatus;this.onSelect=onSelect;this.onError=onError;this.onMove=onMove;this.visual=visual;this.prefs=prefs;this.graph={nodes:[],edges:[]};this.selected=null;this.analysis=null;
     this.scene=new THREE.Scene();this.scene.background=new THREE.Color('#eef3fa');this.camera=new THREE.PerspectiveCamera(47,1,.1,1000);this.camera.position.set(9,7,13);
     this.renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,preserveDrawingBuffer:true});this.renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));this.renderer.domElement.setAttribute('aria-label','Интерактивная карта микросервисов 3D');stage.replaceChildren(this.renderer.domElement);
     this.controls=new OrbitControls(this.camera,this.renderer.domElement);this.controls.enableDamping=true;this.controls.dampingFactor=.11;this.controls.minDistance=1.6;this.controls.maxDistance=150;
@@ -58,7 +58,7 @@ export class Map3D {
     const grid=new THREE.GridHelper(32,24,0xb9c6d9,0xd6deeb);grid.position.y=-4;this.grid=grid;this.scene.add(grid);
     this.group=new THREE.Group();this.scene.add(this.group);this.meshes=[];this.ray=new THREE.Raycaster();this.pointer=new THREE.Vector2();
     this.observer=new ResizeObserver(()=>this.resize());this.observer.observe(stage);this.resize();
-    this.renderer.domElement.addEventListener('pointerdown',this.down);this.renderer.domElement.addEventListener('pointerup',this.up);
+    const canvas=this.renderer.domElement;canvas.addEventListener('pointerdown',this.down,true);canvas.addEventListener('pointermove',this.move,true);canvas.addEventListener('pointerup',this.up,true);canvas.addEventListener('pointercancel',this.up,true);
     this.renderer.domElement.addEventListener('webglcontextlost',this.lost);
     this.animate();
   }
@@ -103,26 +103,82 @@ export class Map3D {
     }
     // Low profile status platform stays legible even from the side.
     const platformY={network:-.15,cache:-.13,pc:-.34,database:-.36,queue:-.33,simple:-.31,server:-.38}[view.type]??-.38;const base=box(.87,.06,.63,0,platformY,0,selected?'#365ad7':accent,{glow:selected});base.material.roughness=.65;
-    this.group.add(model);
+    this.group.add(model);return model;
   }
-  cleanGroup(){this.group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){const ms=Array.isArray(o.material)?o.material:[o.material];for(const m of ms){if(m.map)m.map.dispose();m.dispose()}}});this.group.clear();this.meshes=[]}
+  cleanGroup(){this.group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){const ms=Array.isArray(o.material)?o.material:[o.material];for(const m of ms){if(m.map)m.map.dispose();m.dispose()}}});this.group.clear();this.meshes=[];this.visualNodes=new Map();this.visualEdges=[]}
   setGraph(graph,selected,analysis,fit=false){this.graph=graph;this.selected=selected;this.analysis=analysis;this.cleanGroup();const positions=new Map(graph.nodes.map(n=>[n.id,this.position(n)]));
-    for(const e of graph.edges){const a=positions.get(e.source),b=positions.get(e.target);if(!a||!b||a.distanceTo(b)<.01)continue;const direction=b.clone().sub(a).normalize(),distance=a.distanceTo(b);const isRisk=analysis?.affected?.some(x=>x.id===e.source)&&(analysis?.root===e.target||analysis?.affected?.some(x=>x.id===e.target));const color=isRisk?0xe5a345:e.kind==='manual'?0x8f78cf:0x91a5c2;const start=a.clone().addScaledVector(direction,.48),length=Math.max(.02,distance-.98);const arrow=new THREE.ArrowHelper(direction,start,length,color,.19,.12);this.group.add(arrow)}
+    for(const e of graph.edges){
+      const a=positions.get(e.source),b=positions.get(e.target);if(!a||!b)continue;
+      const isRisk=analysis?.affected?.some(x=>x.id===e.source)&&(analysis?.root===e.target||analysis?.affected?.some(x=>x.id===e.target));
+      const color=isRisk?0xe5a345:e.kind==='manual'?0x8f78cf:0x91a5c2;
+      const arrow=new THREE.ArrowHelper(new THREE.Vector3(0,1,0),a,1,color,.19,.12);
+      this.placeArrow(arrow,a,b);this.group.add(arrow);this.visualEdges.push({e,arrow});
+    }
     this.grid.visible=this.prefs().grid;
     for(const n of graph.nodes){
       const view=this.visual(n,analysis),pos=positions.get(n.id);
-      this.device(n,view,pos,n.id===selected);
+      const model=this.device(n,view,pos,n.id===selected);this.visualNodes.set(n.id,model);
       if(this.prefs().labels){
         const label=this.sprite(n.name,this.status(n.id),view.label,view.color);
-        label.position.copy(pos).add(new THREE.Vector3(0,.70,0));label.userData.id=n.id;this.meshes.push(label);this.group.add(label);
+        label.position.set(0,.70,0);label.userData.id=n.id;this.meshes.push(label);model.add(label);
       }
     }
     if(fit)this.fit();
   }
   fit(){if(!this.graph.nodes.length)return;const xs=this.graph.nodes.map(n=>this.position(n));const center=new THREE.Vector3();xs.forEach(v=>center.add(v));center.multiplyScalar(1/xs.length);const radius=Math.max(2,...xs.map(v=>v.distanceTo(center)));this.controls.target.copy(center);this.camera.position.copy(center.clone().add(new THREE.Vector3(radius*.75,radius*.80,radius*3.05)));this.controls.update()}
   animate=()=>{this.frame=requestAnimationFrame(this.animate);this.controls.update();this.renderer.render(this.scene,this.camera)}
-  down=(e)=>{this.clickStart=[e.clientX,e.clientY]}
-  up=(e)=>{if(!this.clickStart||Math.hypot(e.clientX-this.clickStart[0],e.clientY-this.clickStart[1])>5)return;const r=this.renderer.domElement.getBoundingClientRect();this.pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);this.ray.setFromCamera(this.pointer,this.camera);const hit=this.ray.intersectObjects(this.meshes,false)[0];this.onSelect(hit?hit.object.userData.id:null)}
+  placeArrow(arrow,a,b){
+    const distance=a.distanceTo(b);arrow.visible=distance>.65;if(!arrow.visible)return;
+    const direction=b.clone().sub(a).normalize(),gap=Math.min(.48,distance*.27),length=Math.max(.02,distance-2*gap);
+    arrow.position.copy(a).addScaledVector(direction,gap);arrow.setDirection(direction);arrow.setLength(length,Math.min(.19,length*.4),.12);
+  }
+  pointerRay(e){
+    const r=this.renderer.domElement.getBoundingClientRect();this.pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);
+    this.scene.updateMatrixWorld(true);this.camera.updateMatrixWorld(true);this.ray.setFromCamera(this.pointer,this.camera);
+  }
+  down=(e)=>{
+    if(e.button!==0)return;
+    this.clickStart=[e.clientX,e.clientY];this.pointerRay(e);
+    const hit=this.ray.intersectObjects(this.meshes,false)[0];
+    const n=hit&&this.graph.nodes.find(n=>n.id===hit.object.userData.id);if(!n)return;
+    // A node owns the left-button gesture; empty canvas is still OrbitControls.
+    e.preventDefault();e.stopImmediatePropagation();this.controls.enabled=false;
+    const pos=this.position(n),plane=new THREE.Plane().setFromNormalAndCoplanarPoint(this.camera.getWorldDirection(new THREE.Vector3()),pos);
+    const intersection=this.ray.ray.intersectPlane(plane,new THREE.Vector3());const offset=intersection?pos.clone().sub(intersection):new THREE.Vector3();
+    const height=this.renderer.domElement.getBoundingClientRect().height||300;
+    const scale=2*Math.tan(THREE.MathUtils.degToRad(this.camera.fov/2))*this.camera.position.distanceTo(pos)/height;
+    this.drag3d={id:n.id,pointerId:e.pointerId,start:pos,plane,offset,x:e.clientX,y:e.clientY,scale,depth:e.shiftKey,moved:false};
+    this.renderer.domElement.setPointerCapture(e.pointerId);this.renderer.domElement.style.cursor='grabbing';
+  }
+  move=(e)=>{
+    const d=this.drag3d;
+    if(!d){if(e.buttons===0){this.pointerRay(e);this.renderer.domElement.style.cursor=this.ray.intersectObjects(this.meshes,false).length?'grab':''}return}
+    if(d.pointerId!==e.pointerId)return;e.preventDefault();e.stopImmediatePropagation();
+    const dx=e.clientX-d.x,dy=e.clientY-d.y;if(Math.hypot(dx,dy)<4&&!d.moved)return;
+    const n=this.graph.nodes.find(n=>n.id===d.id);if(!n)return;
+    let pos;
+    if(d.depth){pos=d.start.clone();pos.z-=dy*d.scale}
+    else{this.pointerRay(e);const point=this.ray.ray.intersectPlane(d.plane,new THREE.Vector3());if(!point)return;pos=point.add(d.offset)}
+    const clamp=v=>Math.max(-100000,Math.min(100000,Math.round(v*110)));
+    n.x=clamp(pos.x);n.y=clamp(-pos.y);n.z=clamp(pos.z);d.moved=true;
+    this.visualNodes.get(n.id)?.position.copy(this.position(n));
+    for(const {e:edge,arrow} of this.visualEdges){
+      if(edge.source!==n.id&&edge.target!==n.id)continue;
+      const a=this.visualNodes.get(edge.source),b=this.visualNodes.get(edge.target);if(a&&b)this.placeArrow(arrow,a.position,b.position)
+    }
+  }
+  up=(e)=>{
+    const d=this.drag3d;
+    if(d&&d.pointerId===e.pointerId){
+      e.preventDefault();e.stopImmediatePropagation();this.drag3d=null;this.controls.enabled=true;
+      const canvas=this.renderer.domElement;if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);
+      canvas.style.cursor='grab';this.clickStart=null;
+      const n=this.graph.nodes.find(n=>n.id===d.id);if(n&&d.moved)this.onMove(n.id,n.x,n.y,n.z);
+      this.onSelect(d.id);return;
+    }
+    if(e.button===0&&this.clickStart&&Math.hypot(e.clientX-this.clickStart[0],e.clientY-this.clickStart[1])<5)this.onSelect(null);
+    this.clickStart=null;
+  }
   destroy(){cancelAnimationFrame(this.frame);this.observer.disconnect();this.controls.dispose();this.cleanGroup();this.renderer.domElement.removeEventListener('webglcontextlost',this.lost);this.renderer.dispose();this.renderer.domElement.remove()}
   export(){this.renderer.render(this.scene,this.camera);return this.renderer.domElement.toDataURL('image/png')}
 }
