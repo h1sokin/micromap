@@ -1,4 +1,5 @@
 import os,tempfile,unittest
+from pathlib import Path
 from fastapi.testclient import TestClient
 from app.main import app
 from app.graph import parse_compose,impact,GraphError
@@ -88,6 +89,13 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(self.client.get('/api/projects').status_code,401)
 
 class GraphTest(unittest.TestCase):
+    def test_100_service_fixture_and_upper_limit(self):
+        compose=(Path(__file__).parent/'fixtures'/'compose-100.yaml').read_text(encoding='utf-8')
+        g=parse_compose(compose)
+        self.assertEqual(len(g['nodes']),100)
+        self.assertEqual(len(g['edges']),166)
+        self.assertEqual(len(impact(g,'gateway-000')['affected']),20)
+        with self.assertRaises(GraphError):parse_compose(compose+'  extra:\n    image: nginx\n')
     def test_cycles_safe(self):
         g=parse_compose('services:\n  a: {depends_on: [b]}\n  b: {depends_on: [a]}\n')
         self.assertTrue(g['warnings']);self.assertEqual(impact(g,'a')['affected'],[{'id':'b','depth':1}])

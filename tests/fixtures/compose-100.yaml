@@ -1,0 +1,285 @@
+# Test fixture only: import the YAML into MicroMap, do not run docker compose up.
+services:
+  gateway-000:
+    image: nginx:alpine
+  api-001:
+    image: python:3.12-slim
+  database-002:
+    image: postgres:17-alpine
+  cache-003:
+    image: redis:7-alpine
+  queue-004:
+    image: rabbitmq:alpine
+  gateway-005:
+    image: nginx:alpine
+  api-006:
+    image: python:3.12-slim
+  database-007:
+    image: postgres:17-alpine
+  cache-008:
+    image: redis:7-alpine
+  queue-009:
+    image: rabbitmq:alpine
+  gateway-010:
+    image: nginx:alpine
+  api-011:
+    image: python:3.12-slim
+  database-012:
+    image: postgres:17-alpine
+  cache-013:
+    image: redis:7-alpine
+  queue-014:
+    image: rabbitmq:alpine
+  gateway-015:
+    image: nginx:alpine
+  api-016:
+    image: python:3.12-slim
+  database-017:
+    image: postgres:17-alpine
+    depends_on: [gateway-000, cache-003]
+  cache-018:
+    image: redis:7-alpine
+    depends_on: [api-001, queue-004]
+  queue-019:
+    image: rabbitmq:alpine
+    depends_on: [database-002, gateway-005]
+  gateway-020:
+    image: nginx:alpine
+    depends_on: [cache-003, api-006]
+  api-021:
+    image: python:3.12-slim
+    depends_on: [queue-004, database-007]
+  database-022:
+    image: postgres:17-alpine
+    depends_on: [gateway-005, cache-008]
+  cache-023:
+    image: redis:7-alpine
+    depends_on: [api-006, queue-009]
+  queue-024:
+    image: rabbitmq:alpine
+    depends_on: [database-007, gateway-010]
+  gateway-025:
+    image: nginx:alpine
+    depends_on: [cache-008, api-011]
+  api-026:
+    image: python:3.12-slim
+    depends_on: [queue-009, database-012]
+  database-027:
+    image: postgres:17-alpine
+    depends_on: [gateway-010, cache-013]
+  cache-028:
+    image: redis:7-alpine
+    depends_on: [api-011, queue-014]
+  queue-029:
+    image: rabbitmq:alpine
+    depends_on: [database-012, gateway-015]
+  gateway-030:
+    image: nginx:alpine
+    depends_on: [cache-013, api-016]
+  api-031:
+    image: python:3.12-slim
+    depends_on: [queue-014, gateway-000]
+  database-032:
+    image: postgres:17-alpine
+    depends_on: [gateway-015, api-001]
+  cache-033:
+    image: redis:7-alpine
+    depends_on: [api-016, database-002]
+  queue-034:
+    image: rabbitmq:alpine
+    depends_on: [database-017, gateway-020]
+  gateway-035:
+    image: nginx:alpine
+    depends_on: [cache-018, api-021]
+  api-036:
+    image: python:3.12-slim
+    depends_on: [queue-019, database-022]
+  database-037:
+    image: postgres:17-alpine
+    depends_on: [gateway-020, cache-023]
+  cache-038:
+    image: redis:7-alpine
+    depends_on: [api-021, queue-024]
+  queue-039:
+    image: rabbitmq:alpine
+    depends_on: [database-022, gateway-025]
+  gateway-040:
+    image: nginx:alpine
+    depends_on: [cache-023, api-026]
+  api-041:
+    image: python:3.12-slim
+    depends_on: [queue-024, database-027]
+  database-042:
+    image: postgres:17-alpine
+    depends_on: [gateway-025, cache-028]
+  cache-043:
+    image: redis:7-alpine
+    depends_on: [api-026, queue-029]
+  queue-044:
+    image: rabbitmq:alpine
+    depends_on: [database-027, gateway-030]
+  gateway-045:
+    image: nginx:alpine
+    depends_on: [cache-028, api-031]
+  api-046:
+    image: python:3.12-slim
+    depends_on: [queue-029, database-032]
+  database-047:
+    image: postgres:17-alpine
+    depends_on: [gateway-030, cache-033]
+  cache-048:
+    image: redis:7-alpine
+    depends_on: [api-031, database-017]
+  queue-049:
+    image: rabbitmq:alpine
+    depends_on: [database-032, cache-018]
+  gateway-050:
+    image: nginx:alpine
+    depends_on: [cache-033, queue-019]
+  api-051:
+    image: python:3.12-slim
+    depends_on: [queue-034, database-037]
+  database-052:
+    image: postgres:17-alpine
+    depends_on: [gateway-035, cache-038]
+  cache-053:
+    image: redis:7-alpine
+    depends_on: [api-036, queue-039]
+  queue-054:
+    image: rabbitmq:alpine
+    depends_on: [database-037, gateway-040]
+  gateway-055:
+    image: nginx:alpine
+    depends_on: [cache-038, api-041]
+  api-056:
+    image: python:3.12-slim
+    depends_on: [queue-039, database-042]
+  database-057:
+    image: postgres:17-alpine
+    depends_on: [gateway-040, cache-043]
+  cache-058:
+    image: redis:7-alpine
+    depends_on: [api-041, queue-044]
+  queue-059:
+    image: rabbitmq:alpine
+    depends_on: [database-042, gateway-045]
+  gateway-060:
+    image: nginx:alpine
+    depends_on: [cache-043, api-046]
+  api-061:
+    image: python:3.12-slim
+    depends_on: [queue-044, database-047]
+  database-062:
+    image: postgres:17-alpine
+    depends_on: [gateway-045, cache-048]
+  cache-063:
+    image: redis:7-alpine
+    depends_on: [api-046, queue-049]
+  queue-064:
+    image: rabbitmq:alpine
+    depends_on: [database-047, gateway-050]
+  gateway-065:
+    image: nginx:alpine
+    depends_on: [cache-048, queue-034]
+  api-066:
+    image: python:3.12-slim
+    depends_on: [queue-049, gateway-035]
+  database-067:
+    image: postgres:17-alpine
+    depends_on: [gateway-050, api-036]
+  cache-068:
+    image: redis:7-alpine
+    depends_on: [api-051, queue-054]
+  queue-069:
+    image: rabbitmq:alpine
+    depends_on: [database-052, gateway-055]
+  gateway-070:
+    image: nginx:alpine
+    depends_on: [cache-053, api-056]
+  api-071:
+    image: python:3.12-slim
+    depends_on: [queue-054, database-057]
+  database-072:
+    image: postgres:17-alpine
+    depends_on: [gateway-055, cache-058]
+  cache-073:
+    image: redis:7-alpine
+    depends_on: [api-056, queue-059]
+  queue-074:
+    image: rabbitmq:alpine
+    depends_on: [database-057, gateway-060]
+  gateway-075:
+    image: nginx:alpine
+    depends_on: [cache-058, api-061]
+  api-076:
+    image: python:3.12-slim
+    depends_on: [queue-059, database-062]
+  database-077:
+    image: postgres:17-alpine
+    depends_on: [gateway-060, cache-063]
+  cache-078:
+    image: redis:7-alpine
+    depends_on: [api-061, queue-064]
+  queue-079:
+    image: rabbitmq:alpine
+    depends_on: [database-062, gateway-065]
+  gateway-080:
+    image: nginx:alpine
+    depends_on: [cache-063, api-066]
+  api-081:
+    image: python:3.12-slim
+    depends_on: [queue-064, database-067]
+  database-082:
+    image: postgres:17-alpine
+    depends_on: [gateway-065, api-051]
+  cache-083:
+    image: redis:7-alpine
+    depends_on: [api-066, database-052]
+  queue-084:
+    image: rabbitmq:alpine
+    depends_on: [database-067, cache-053]
+  gateway-085:
+    image: nginx:alpine
+    depends_on: [cache-068, api-071]
+  api-086:
+    image: python:3.12-slim
+    depends_on: [queue-069, database-072]
+  database-087:
+    image: postgres:17-alpine
+    depends_on: [gateway-070, cache-073]
+  cache-088:
+    image: redis:7-alpine
+    depends_on: [api-071, queue-074]
+  queue-089:
+    image: rabbitmq:alpine
+    depends_on: [database-072, gateway-075]
+  gateway-090:
+    image: nginx:alpine
+    depends_on: [cache-073, api-076]
+  api-091:
+    image: python:3.12-slim
+    depends_on: [queue-074, database-077]
+  database-092:
+    image: postgres:17-alpine
+    depends_on: [gateway-075, cache-078]
+  cache-093:
+    image: redis:7-alpine
+    depends_on: [api-076, queue-079]
+  queue-094:
+    image: rabbitmq:alpine
+    depends_on: [database-077, gateway-080]
+  gateway-095:
+    image: nginx:alpine
+    depends_on: [cache-078, api-081]
+  api-096:
+    image: python:3.12-slim
+    depends_on: [queue-079, database-082]
+  database-097:
+    image: postgres:17-alpine
+    depends_on: [gateway-080, cache-083]
+  cache-098:
+    image: redis:7-alpine
+    depends_on: [api-081, queue-084]
+  queue-099:
+    image: rabbitmq:alpine
+    depends_on: [database-082, cache-068]
