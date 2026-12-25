@@ -1,4 +1,5 @@
 import './style.css';
+import {layoutPositions} from './layout.js';
 import {effectiveEdgeMode,visibleEdges} from './visibility.js';
 import {Map2D,Map3D,statusColor,statusLabel} from './graph.js';
 const $=id=>document.getElementById(id);
@@ -87,9 +88,30 @@ function renderProjects(){const list=$('project-list');list.replaceChildren();fo
 function showEmpty(){app.map?.destroy();app.map=null;app.project=null;app.graph=null;app.selected=null;app.analysis=null;app.dirty=false;$('project-view').hidden=true;$('empty-state').hidden=false;renderProjects()}
 function allowDiscard(){return !app.dirty||window.confirm('Изменения карты не сохранены. Продолжить без сохранения?')}
 async function selectProject(id){if(app.project?.id===id)return;if(!allowDiscard())return;try{const p=await api('/projects/'+id);loadProject(p,true)}catch(e){toast(message(e),true)}}
-function loadProject(p,fit=true){app.project=p;loadPrefs();app.graph=structuredClone(p.graph);app.selected=null;app.analysis=null;app.dirty=false;$('empty-state').hidden=true;$('project-view').hidden=false;$('project-title').textContent=p.name;$('project-source').textContent=p.source;if(!app.map){createMap(app.mode)}else{app.map.setGraph(app.graph,null,null,fit)}renderProjects();renderAll()}
+function loadProject(p,fit=true){app.layoutUndo=null;app.project=p;loadPrefs();app.graph=structuredClone(p.graph);app.selected=null;app.analysis=null;app.dirty=false;$('empty-state').hidden=true;$('project-view').hidden=false;$('project-title').textContent=p.name;$('project-source').textContent=p.source;if(!app.map){createMap(app.mode)}else{app.map.setGraph(app.graph,null,null,fit)}renderProjects();renderAll()}
 function status(id){if(!app.project?.collected)return'unknown';if(Date.now()/1000-app.project.collected>90)return'stale';return app.project.statuses[id]?.state||'unknown'}
 function createMap(mode){app.map?.destroy();app.map=null;app.mode=mode;const stage=$('graph-stage');try{app.map=mode==='2d'?new Map2D(stage,status,selectNode,moveNode,visual,()=>app.prefs):new Map3D(stage,status,selectNode,err=>{toast(err,true);createMap('2d')},visual,()=>app.prefs,moveNode)}catch(e){toast('WebGL недоступен. Продолжаем в 2D.',true);app.mode='2d';app.map=new Map2D(stage,status,selectNode,moveNode,visual,()=>app.prefs)}$('view2d').classList.toggle('selected',app.mode==='2d');$('view3d').classList.toggle('selected',app.mode==='3d');$('view2d').setAttribute('aria-pressed',String(app.mode==='2d'));$('view3d').setAttribute('aria-pressed',String(app.mode==='3d'));$('graph-help').textContent=app.mode==='2d'?'Колесо: масштаб · перетаскивание: узлы / карта':'Узел: переместить · Shift+перетащить: глубина · фон: вращение · ПКМ: панорама · колесо: масштаб';if(app.graph){app.map.setGraph(app.graph,app.selected,app.analysis,true);renderInspector()}}
+function applyLayout(mode){
+  if(!app.graph)return;
+  app.layoutUndo=Object.fromEntries(app.graph.nodes.map(n=>[n.id,{x:n.x,y:n.y,z:n.z}]));
+  const pos=layoutPositions(app.graph,mode);
+  for(const n of app.graph.nodes)Object.assign(n,pos[n.id]);
+  setDirty(true);app.map?.setGraph(app.graph,app.selected,app.analysis,true);renderInspector();$('layout-dialog').close();
+  toast('Раскладка применена. Сохраните карту, если она вам подходит.');
+}
+$('auto-layout').onclick=()=>{if(!app.graph)return;$('undo-layout').hidden=!app.layoutUndo;$('layout-dialog').showModal()};
+$('layout-dependencies').onclick=()=>applyLayout('dependencies');
+$('layout-grid').onclick=()=>applyLayout('grid');
+$('undo-layout').onclick=()=>{
+  if(!app.layoutUndo)return;
+  for(const n of app.graph.nodes)if(app.layoutUndo[n.id])Object.assign(n,app.layoutUndo[n.id]);
+  app.layoutUndo=null;
+  const prev=new Map(app.project.graph.nodes.map(n=>[n.id,n]));
+  const changedPos=app.graph.nodes.some(n=>{const p=prev.get(n.id);return !p||n.x!==p.x||n.y!==p.y||n.z!==p.z});
+  const manual=g=>JSON.stringify(g.edges.filter(e=>e.kind==='manual').map(e=>e.source+'→'+e.target).sort());
+  setDirty(changedPos||manual(app.graph)!==manual(app.project.graph));app.map?.setGraph(app.graph,app.selected,app.analysis,true);renderInspector();$('layout-dialog').close();
+  toast('Предыдущее расположение восстановлено.');
+};
 $('view2d').onclick=()=>{if(app.mode!=='2d')createMap('2d')};$('view3d').onclick=()=>{if(app.mode!=='3d')createMap('3d')};$('fit-map').onclick=()=>app.map?.fit();$('export-map').onclick=()=>{try{const a=document.createElement('a');a.href=app.map.export();a.download=`micromap-${app.mode}-v${app.project.revision}.png`;a.click();toast('Карта сохранена как PNG.')}catch{toast('Не удалось экспортировать карту.',true)}};
 function selectNode(id){app.selected=id;app.map?.setGraph(app.graph,id,app.analysis);renderInspector()}
 $('clear-selection').onclick=()=>selectNode(null);
@@ -107,7 +129,7 @@ function renderInspector(){renderEdgeInfo();const panel=$('inspector-content');p
   const simulate=el('button','Смоделировать отказ','primary full');simulate.style.marginTop='14px';simulate.onclick=()=>simulateFailure(node.id);panel.append(simulate);if(app.analysis)panel.append(impactBox());}
 function impactBox(){const b=el('div',undefined,'impact-box');b.append(el('b','Анализ отказа: '+app.analysis.root),el('p',`${app.analysis.affected.length} потенциально затронутых сервисов`));for(const a of app.analysis.affected.slice(0,12))b.append(el('div',`${a.id} · глубина ${a.depth}`));b.append(el('p','Симуляция не останавливает реальные контейнеры.','hint'));const clear=el('button','Сбросить анализ','secondary full small');clear.onclick=()=>{app.analysis=null;app.map.setGraph(app.graph,app.selected,null);renderInspector()};b.append(clear);return b}
 async function simulateFailure(id){if(app.dirty){toast('Сначала сохрани изменения карты, затем запусти анализ.',true);return}try{app.analysis=await api(`/projects/${app.project.id}/impact`,json('POST',{service_id:id}));app.map.setGraph(app.graph,app.selected,app.analysis);renderInspector();toast('Анализ завершён. Контейнеры не изменены.')}catch(e){toast(message(e),true)}}
-async function saveMap(){if(!app.dirty||!app.project)return;try{const positions=Object.fromEntries(app.graph.nodes.map(n=>[n.id,{x:n.x,y:n.y,z:n.z}])),manual_edges=app.graph.edges.filter(e=>e.kind==='manual');const p=await api(`/projects/${app.project.id}/graph`,json('PUT',{revision:app.project.revision,positions,manual_edges}));app.project=p;app.graph=structuredClone(p.graph);app.analysis=null;setDirty(false);app.map.setGraph(app.graph,app.selected,null);renderAll();await listProjects();toast('Карта сохранена. Версия '+p.revision)}catch(e){toast(message(e),true)}}
+async function saveMap(){if(!app.dirty||!app.project)return;try{const positions=Object.fromEntries(app.graph.nodes.map(n=>[n.id,{x:n.x,y:n.y,z:n.z}])),manual_edges=app.graph.edges.filter(e=>e.kind==='manual');const p=await api(`/projects/${app.project.id}/graph`,json('PUT',{revision:app.project.revision,positions,manual_edges}));app.project=p;app.layoutUndo=null;app.graph=structuredClone(p.graph);app.analysis=null;setDirty(false);app.map.setGraph(app.graph,app.selected,null);renderAll();await listProjects();toast('Карта сохранена. Версия '+p.revision)}catch(e){toast(message(e),true)}}
 $('save-map').onclick=saveMap;document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'&&app.project){e.preventDefault();saveMap()}});window.addEventListener('beforeunload',e=>{if(app.dirty){e.preventDefault();e.returnValue=''}});
 function importTab(kind){app.importKind=kind;$('tab-compose').classList.toggle('selected',kind==='compose');$('tab-git').classList.toggle('selected',kind==='git');$('compose-fields').hidden=kind!=='compose';$('git-fields').hidden=kind!=='git'}
 $('tab-compose').onclick=()=>importTab('compose');$('tab-git').onclick=()=>importTab('git');
