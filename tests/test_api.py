@@ -64,6 +64,22 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(self.client.post(report_url,json=body,headers={'Authorization':'Bearer '+token}).status_code,200)
         status=self.client.get(url).json()['statuses'];self.assertEqual(status['api']['state'],'running');self.assertEqual(status['db']['state'],'degraded');self.assertEqual(status['side']['state'],'missing')
         self.client.post(url+'/collector-token');self.assertEqual(self.client.post(report_url,json=body,headers={'Authorization':'Bearer '+token}).status_code,401)
+    def test_collector_metrics_aggregate(self):
+        p=self.create();url=f"/api/projects/{p['id']}"
+        token=self.client.post(url+'/collector-token').json()['token']
+        report_url=f"/api/collector/{p['id']}"
+        containers=[{'service':'api','state':'running','cpu_percent':110,'memory_percent':60,'disk_percent':45,'memory_bytes':100,'memory_limit_bytes':200},
+                    {'service':'api','state':'running','cpu_percent':15,'memory_percent':70,'disk_percent':80,'memory_bytes':140,'memory_limit_bytes':200},
+                    {'service':'db','state':'running'}]
+        headers={'Authorization':'Bearer '+token}
+        self.assertEqual(self.client.post(report_url,json={'containers':containers},headers=headers).status_code,200)
+        statuses=self.client.get(url).json()['statuses']
+        m=statuses['api']['metrics'];self.assertEqual(m['cpu_percent'],125)
+        self.assertEqual(m['memory_percent'],70);self.assertEqual(m['disk_percent'],80)
+        self.assertEqual(m['memory_bytes'],240);self.assertEqual(m['samples'],{'cpu':2,'memory':2,'disk':2,'running':2})
+        self.assertIsNone(statuses['db']['metrics']['cpu_percent'])
+        containers[0]['disk_percent']=101
+        self.assertEqual(self.client.post(report_url,json={'containers':containers},headers=headers).status_code,422)
     def test_bad_compose_and_csrf(self):
         self.assertEqual(self.client.post('/api/projects/compose',json={'name':'x','compose':'!!python/object:os.system {}'}).status_code,422)
         self.assertEqual(self.client.post('/api/projects/compose',json={'name':'x','compose':SAMPLE},headers={'Origin':'https://not-micromap.example'}).status_code,403)

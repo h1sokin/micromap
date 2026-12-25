@@ -3,3 +3,25 @@
 @media(max-width:1100px){.layout{grid-template-columns:190px minmax(0,1fr)}.workspace{padding:17px}.workspace-grid{grid-template-columns:minmax(0,1fr) 230px}.metric{padding:12px 10px}.metric b{font-size:18px}.map-toolbar{gap:5px}.tool-btn span{display:none}}
 @media(max-width:850px){.auth-view{grid-template-columns:1fr}.auth-story{padding:30px;min-height:210px}.brand-large{margin-bottom:20px}.auth-story h1{font-size:37px}.auth-story p,.hero-map{display:none}.auth-pane{padding:10px 22px 40px}.layout{display:block}.sidebar{min-height:0;padding:12px;border-right:0;border-bottom:1px solid var(--stroke);display:flex;flex-direction:row;align-items:center;flex-wrap:wrap}.sidebar-title,.sidebar-foot{display:none}.sidebar>.full{width:auto}.project-list{display:flex;flex:1;overflow:auto;margin:0;max-height:none}.project-item{min-width:100px;flex:none}.workspace-grid{grid-template-columns:1fr}.inspector-body{max-height:none}.inspector-bottom{grid-template-columns:repeat(3,1fr)}.workspace-head{align-items:flex-start}.workspace-head h1{font-size:23px}.graph-stage{height:55vh;min-height:310px}.metrics{gap:7px}.metric{padding:9px 8px;font-size:10px}.metric b{font-size:16px}.project-actions .small{padding:6px 8px;font-size:10px}.project-actions .primary{padding:7px 10px;font-size:11px}.status-note{font-size:11px}}
 @media(max-width:500px){.topbar{height:56px;padding:0 14px}.brand{font-size:20px}.logo{width:28px;height:28px;font-size:18px}.version{display:none}.top-actions{gap:7px}.account-name{max-width:85px;overflow:hidden;text-overflow:ellipsis}.workspace{padding:11px}.workspace-head{display:block}.project-actions{justify-content:flex-start;margin-top:13px}.metrics{grid-template-columns:repeat(2,1fr);margin:16px 0 11px}.map-toolbar{padding:8px}.inspector-bottom{grid-template-columns:1fr}.empty-state{margin:10vh auto;padding:25px}.form-row{grid-template-columns:1fr}.dirty{font-size:10px}.map-footer{padding:10px;font-size:10px}.auth-card{padding:25px}}
+
+/* Map personalization and actual Docker telemetry */
+.map-toolbar{flex-wrap:wrap}
+.layer-select{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:650;color:#717f94;white-space:nowrap}
+.layer-select select{margin:0;padding:6px 9px;width:auto;max-width:110px;font-size:12px;background:#f4f7fc;border-radius:7px}
+.settings-btn{color:#365ad7}
+.toggle-line{display:flex!important;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #eef1f6}
+.toggle-line input[type=checkbox]{width:18px;height:18px;margin:0;accent-color:#365ad7}
+.resource-panel{background:linear-gradient(140deg,#f7f9fe,#fff);border:1px solid #e4eaf5;border-radius:10px;padding:10px;margin:4px 0 12px}
+.resource-head,.resource-line{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.resource-head{font-size:11px;margin-bottom:8px;color:#405675}
+.resource-source{font-size:9px;color:#7c8ca2;text-transform:uppercase;font-weight:650}
+.resource-row{margin:9px 0}
+.resource-line{font-size:11px;color:#65768d}
+.resource-line b{color:#253853;font-variant-numeric:tabular-nums}
+.resource-bar{height:5px;border-radius:10px;background:#e5ebf3;margin-top:4px;overflow:hidden}
+.resource-bar i{display:block;height:100%;border-radius:10px;transition:width .25s}
+.resource-panel small{font-size:10px;color:#7a899d;display:block}
+.resource-foot{border-top:1px solid #e8edf5;padding-top:7px;margin-top:8px;line-height:1.45}
+.node-model-picker{display:block;margin:12px 0;font-size:11px;font-weight:650;color:#65768d}
+.node-model-picker select{font-size:11px;padding:7px 8px;margin-top:5px}
+@media(max-width:850px){.layer-select>span{display:none}.settings-btn span{display:inline}.layer-select select{max-width:95px}}

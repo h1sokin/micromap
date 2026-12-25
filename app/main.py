@@ -89,6 +89,11 @@ class Replica(BaseModel):
     service:str=Field(min_length=1,max_length=80)
     state:str=Field(max_length=32)
     health:str=Field(default='',max_length=32)
+    cpu_percent:float|None=Field(default=None,ge=0,le=100000,allow_inf_nan=False)
+    memory_percent:float|None=Field(default=None,ge=0,le=100,allow_inf_nan=False)
+    memory_bytes:int|None=Field(default=None,ge=0,le=2**60)
+    memory_limit_bytes:int|None=Field(default=None,ge=0,le=2**60)
+    disk_percent:float|None=Field(default=None,ge=0,le=100,allow_inf_nan=False)
 
 class CollectorReport(BaseModel):
     containers:list[Replica]=Field(max_length=400)
@@ -291,7 +296,19 @@ def report(pk:str,payload:CollectorReport,request:Request):
             elif starting:state='starting'
             elif running==len(replicas):state='running'
             else:state='stopped'
-            statuses[service]={'state':state,'replicas':len(replicas),'running':running,'unhealthy':unhealthy}
+            active=[r for r in replicas if r.state.lower()=='running']
+            cpu=[r.cpu_percent for r in active if r.cpu_percent is not None]
+            ram=[r.memory_percent for r in active if r.memory_percent is not None]
+            disk=[r.disk_percent for r in active if r.disk_percent is not None]
+            mem_bytes=[r.memory_bytes for r in active if r.memory_bytes is not None]
+            mem_limit=[r.memory_limit_bytes for r in active if r.memory_limit_bytes is not None]
+            metrics={'cpu_percent':round(sum(cpu),2) if cpu else None,
+                     'memory_percent':round(max(ram),2) if ram else None,
+                     'memory_bytes':sum(mem_bytes) if mem_bytes else None,
+                     'memory_limit_bytes':sum(mem_limit) if mem_limit else None,
+                     'disk_percent':round(max(disk),2) if disk else None,
+                     'samples':{'cpu':len(cpu),'memory':len(ram),'disk':len(disk),'running':len(active)}}
+            statuses[service]={'state':state,'replicas':len(replicas),'running':running,'unhealthy':unhealthy,'metrics':metrics}
         c.execute('UPDATE projects SET statuses=?,collected=? WHERE id=?',(storage.encode(statuses),storage.now(),pk))
     return {'ok':True,'services':len(statuses)}
 
