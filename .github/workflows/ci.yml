@@ -40,6 +40,6 @@ jobs:
       - run: docker build -t micromap:ci .
       - run: |
           docker run -d --name micromap-ci -p 127.0.0.1:8000:8000 micromap:ci
-          trap 'docker rm -f micromap-ci' EXIT
-          curl --retry 10 --retry-delay 2 --retry-connrefused -fsS http://127.0.0.1:8000/api/health
+          trap 'docker logs micromap-ci; docker rm -f micromap-ci' EXIT
+          curl --retry 15 --retry-delay 2 --retry-all-errors --connect-timeout 3 --max-time 5 -fsS http://127.0.0.1:8000/api/health
           curl -fsS http://127.0.0.1:8000/ | grep MicroMap
