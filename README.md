@@ -88,6 +88,7 @@ Workflow `.github/workflows/ci.yml`: тесты backend, сборка frontend, 
 - [Требования](docs/requirements.md)
 - [Архитектура и API](docs/architecture.md)
 - [План задач для GitHub Issues](docs/backlog.md)
+- [Реальный Docker-стенд и результаты нагрузочной проверки](docs/live-demo.md)
 
 ### Ограничения MVP
 
